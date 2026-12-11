@@ -18,11 +18,7 @@ function show(name) {
     for (const button of $('tabs').querySelectorAll('button')) {
         button.setAttribute('aria-selected', String(button.dataset.view === name));
     }
-    if (name === 'lobby') // The sidebar names this deployment, not a hardcoded host.
-$('server-lobby').textContent = location.host;
-$('server-relay').textContent = '由大厅下发';
-
-void refresh();
+    if (name === 'lobby') void refresh();
     if (name === 'single' && !campaignsLoaded) { campaignsLoaded = true; void loadCampaigns(); }
     if (name === 'stats') void refreshMember();
 }
@@ -474,6 +470,90 @@ document.addEventListener('click', event => {
     }
 });
 
+// ----------------------------------------------------------------- feed ---
+// One WebSocket carries the lobby list and this session's events. The server
+// sends a line only when something changed, plus a ping every twenty seconds.
+const FEED_URL = () => {
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    return `${scheme}://${location.host}/feed`;
+};
+
+let feed = null;
+let feedRetry = 0;
+let feedWanted = false;
+
+function connectFeed() {
+    feedWanted = true;
+    if (feed && (feed.readyState === WebSocket.OPEN || feed.readyState === WebSocket.CONNECTING)) return;
+
+    let socket;
+    try { socket = new WebSocket(FEED_URL()); }
+    catch { scheduleFeedRetry(); return; }
+    feed = socket;
+
+    socket.addEventListener('open', () => {
+        feedRetry = 0;
+        $('net-status').textContent = '在线';
+        $('net-status').style.color = 'var(--ok)';
+        // The session token may arrive after the socket; send whichever we hold.
+        if (session?.token) socket.send(JSON.stringify({ token: session.token }));
+    });
+
+    socket.addEventListener('message', event => {
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (message.kind === 'lobby' && message.data) {
+            last = { rooms: message.data.rooms ?? [], online: message.data.online ?? 0,
+                     in_game: message.data.in_game ?? 0, open_games: message.data.open_games ?? 0,
+                     games_total: message.data.games_total ?? last.games_total };
+            render();
+            return;
+        }
+        if (message.kind === 'events' && Array.isArray(message.data)) {
+            for (const event of message.data) {
+                if (event.kind === 'chat') addChat(event.payload?.from?.name ?? '?', event.payload?.text ?? '');
+                else if (event.kind === 'game_started') addChat('', '对局开始', true);
+                else if (event.kind === 'member_joined' && event.payload?.member?.name) {
+                    addChat('', event.payload.member.name + ' 加入了房间', true);
+                } else if (event.kind === 'member_left' && event.payload?.name) {
+                    addChat('', event.payload.name + ' 离开了房间', true);
+                }
+            }
+            return;
+        }
+        // A ping needs no answer; it only keeps the connection warm.
+    });
+
+    socket.addEventListener('close', () => {
+        feed = null;
+        if (!feedWanted) return;
+        $('net-status').textContent = '重连中…';
+        $('net-status').style.color = 'var(--warn)';
+        scheduleFeedRetry();
+    });
+
+    socket.addEventListener('error', () => { try { socket.close(); } catch {} });
+}
+
+/** Back off from one second to thirty, then keep trying. */
+function scheduleFeedRetry() {
+    feedRetry = Math.min(feedRetry + 1, 5);
+    const wait = Math.min(1000 * 2 ** (feedRetry - 1), 30000);
+    setTimeout(() => { if (feedWanted) connectFeed(); }, wait);
+}
+
+/** Tell the feed which session to read events for, once one exists. */
+function feedAttach(token) {
+    if (feed?.readyState === WebSocket.OPEN) feed.send(JSON.stringify({ token }));
+}
+
+// Reconnect when the tab returns: a background tab's socket may be dropped.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    feedWanted = true;
+    if (!feed) connectFeed();
+});
+
 // ---------------------------------------------------------------- chat ---
 // The lobby's public channel needs a session; this page joins as a guest and
 // polls the same events endpoint the game uses.
@@ -490,6 +570,7 @@ async function joinChat() {
         if (!response.ok) return null;
         session = await response.json();
         $('who').textContent = name;
+        feedAttach(session.token);
         return session;
     } catch { return null; }
 }
@@ -613,6 +694,7 @@ async function submitAccount() {
         $('who').textContent = account.name;
         $('account-open').textContent = '账号';
         dialog.close();
+        feedAttach(body.token);
         addChat('', '已登录为 ' + account.name, true);
         void refreshMember();
     } catch (error) {
@@ -670,6 +752,7 @@ async function resumeAccount() {
         session = { token, player_id: me.id };
         $('who').textContent = me.name;
         $('account-open').textContent = '账号';
+        feedAttach(token);
     } catch {}
 }
 
@@ -938,9 +1021,11 @@ void resumeAccount().then(() => joinChat()).then(ok => {
     if (!ok) { addChat('', '聊天不可用：未取到会话', true); return; }
     addChat('', '已作为访客加入大厅', true);
 });
+// The live feed pushes the room list and this session's events, so the page
+// needs no poll interval. A first HTTP read fills the table before the socket
+// opens, and a slow fallback read covers a feed that cannot connect.
 void refresh();
 // Start the engine at once: the single-player tab then opens instantly, and a
 // player who came to play waits less.
 void warmEngine();
-setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 4000);
-setInterval(() => { if (document.visibilityState === 'visible') void pollEvents(); }, 2500);
+connectFeed();
