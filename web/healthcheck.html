@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>VERA20k deploy check</title>
+<style>body{background:#14141e;color:#d8d8e8;font:14px/1.7 system-ui;max-width:760px;margin:60px auto;padding:0 20px}
+h1{font-size:18px;color:#fff}.ok{color:#6ee7a0}.bad{color:#ff6b6b}code{background:#0003;padding:2px 6px;border-radius:4px}li{margin:6px 0}</style>
+<h1>VERA20k 部署自检</h1>
+<p>检查浏览器实际收到的隔离状态与响应头。</p><ul id="out"></ul>
+<script>
+const rows = [];
+const add = (label, ok, detail) => rows.push({ label, ok, detail });
+add('页面通过 HTTPS 加载', location.protocol === 'https:', location.protocol);
+add('crossOriginIsolated（SharedArrayBuffer 可用）', crossOriginIsolated, String(crossOriginIsolated));
+add('SharedArrayBuffer 存在', typeof SharedArrayBuffer !== 'undefined', typeof SharedArrayBuffer);
+const checks = [
+  ['host.js', 'host.js'],
+  ['pkg/vera20k.js', 'pkg/vera20k.js'],
+  ['pkg/vera20k_bg.wasm', 'pkg/vera20k_bg.wasm'],
+  ['packs/miniHD/pack.json', 'packs/miniHD/pack.json'],
+];
+Promise.all(checks.map(([label, path]) =>
+  fetch('/' + path, { cache: 'no-store' })
+    .then(r => add(label, r.ok, r.status + ' · COEP=' + (r.headers.get('cross-origin-embedder-policy') || '无')))
+    .catch(e => add(label, false, String(e)))
+)).finally(() => {
+  for (const { label, ok, detail } of rows) {
+    const li = document.createElement('li');
+    li.innerHTML = (ok ? '<span class="ok">✔</span> ' : '<span class="bad">✘</span> ')
+      + label + ' — <code>' + detail + '</code>';
+    document.getElementById('out').append(li);
+  }
+});
+</script>

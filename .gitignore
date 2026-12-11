@@ -1,0 +1,22 @@
+# .NET build output
+bin/
+obj/
+*.user
+*.suo
+
+# Runtime state: the account database and the signing key never leave the host
+*.db
+*.db-shm
+*.db-wal
+.env
+*.key
+
+# The wasm package is built, not vendored
+web/pkg/
+
+# Editor and OS noise
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

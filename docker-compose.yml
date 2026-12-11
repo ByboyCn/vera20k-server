@@ -1,0 +1,57 @@
+# VERA20k self-hosted stack: the relay players connect to, the lobby that
+# signs their tickets, and the gateway the browser reaches them through.
+services:
+  relay:
+    build: ./Relay
+    image: vera20k-relay:1.0
+    container_name: vera-relay
+    restart: unless-stopped
+    ports:
+      - "5000:5000/udp"
+    volumes:
+      - /etc/vera20k/relay-ticket-key:/etc/vera20k/relay-ticket-key:ro
+    environment:
+      VERA_RELAY_BIND: "0.0.0.0:5000"
+      VERA_RELAY_KEY_FILE: "/etc/vera20k/relay-ticket-key"
+      VERA_RELAY_MAX_CLIENTS: "200"
+    networks: [vera]
+
+  lobby:
+    build: ./VeraLobby
+    image: vera20k-lobby:1.0
+    container_name: vera-lobby
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - vera-accounts:/var/lib/vera-lobby
+    environment:
+      VERA_BIND: "0.0.0.0:8790"
+      VERA_ACCOUNTS_DB: "/var/lib/vera-lobby/accounts.db"
+      VERA_TICKET_KEY_HEX: "${VERA_TICKET_KEY_HEX:?set it in .env}"
+      VERA_RELAY_ADDRESS: "${VERA_RELAY_ADDRESS:-127.0.0.1:5000}"
+      VERA_TICK_HZ: "45"
+      VERA_WEB_ORIGIN: "${VERA_WEB_ORIGIN:-http://localhost:8080}"
+    networks: [vera]
+
+  gateway:
+    build: ./Gateway
+    image: vera20k-gateway:1.0
+    container_name: vera-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8788:8788"
+    depends_on: [lobby, relay]
+    environment:
+      VERA_BIND: "0.0.0.0:8788"
+      VERA_LOBBY_URL: "http://lobby:8790"
+      VERA_WEB_ORIGIN: "${VERA_WEB_ORIGIN:-http://localhost:8080}"
+      VERA_RELAYS: "${VERA_RELAYS:-127.0.0.1:5000}"
+    networks: [vera]
+
+volumes:
+  vera-accounts:
+
+networks:
+  vera:
+    driver: bridge

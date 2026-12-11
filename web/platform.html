@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VERA20K · 红警2-尤里的复仇联机平台</title>
+<style>
+:root{
+  --bg:#0f0f16; --panel:#171722; --panel2:#1e1e2b; --line:#2b2b3a;
+  --txt:#d8d8e8; --dim:#8a8a9e; --gold:#f0c674; --gold2:#c8862b;
+  --ok:#6ee7a0; --warn:#f0c674; --err:#ff6b6b; --blue:#698cd4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);
+  font:14px/1.6 "Microsoft YaHei",system-ui,-apple-system,sans-serif}
+a{color:var(--blue);text-decoration:none}
+button{font:inherit;cursor:pointer}
+
+/* ---------- top bar ---------- */
+header.top{display:flex;align-items:center;gap:6px;padding:0 18px;height:56px;
+  background:#0b0b12;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header.top .brand{font-weight:700;letter-spacing:2px;color:#fff;margin-right:14px;font-size:15px}
+header.top .brand small{display:block;font-size:9px;color:var(--dim);letter-spacing:3px;font-weight:400}
+nav.tabs{display:flex;gap:2px;flex:1}
+nav.tabs button{background:none;border:0;color:var(--dim);padding:8px 16px;border-radius:6px;font-size:14px}
+nav.tabs button:hover{color:var(--txt);background:#ffffff08}
+nav.tabs button[aria-selected=true]{color:var(--gold);background:#f0c67418;font-weight:600}
+header.top .right{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--dim)}
+
+/* ---------- layout ---------- */
+main{max-width:1400px;margin:0 auto;padding:20px 18px;display:flex;gap:18px}
+.content{flex:1;min-width:0}
+aside{width:280px;flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- cards ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{margin:0 0 12px;font-size:14px;color:#fff;font-weight:600}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--gold);font-weight:600}
+
+/* ---------- quick start ---------- */
+.quick{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.quick .modes{display:flex;gap:8px}
+.quick .modes button{padding:7px 18px;border-radius:6px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--txt)}
+.quick .modes button[aria-pressed=true]{border-color:var(--gold2);background:#f0c67415;color:var(--gold)}
+.quick .grow{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 20px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:13px}
+.btn:hover{border-color:#3d3d52}
+.btn.primary{background:linear-gradient(180deg,#c8862b,#a66c1c);border-color:#d99a3c;color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:5px 12px;font-size:12px}
+
+/* ---------- room table ---------- */
+.filters{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.filters .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.filters .seg button{border:0;background:var(--panel2);color:var(--dim);padding:7px 16px;font-size:13px}
+.filters .seg button[aria-pressed=true]{background:var(--gold2);color:#fff;font-weight:600}
+.filters input[type=search]{flex:1;min-width:180px;padding:8px 12px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit}
+.filters label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;padding:9px 10px;color:var(--dim);font-weight:500;
+  border-bottom:1px solid var(--line);font-size:12px}
+tbody tr{border-bottom:1px solid #22222e}
+tbody tr:hover{background:#ffffff06}
+tbody td{padding:12px 10px;vertical-align:middle}
+.room-name{color:#fff;font-weight:500}
+.room-name .lock{color:var(--gold);font-size:11px;margin-left:5px}
+.owner{color:var(--dim);font-size:12px}
+.seat{display:flex;align-items:center;gap:8px}
+.seat .bar{width:70px;height:4px;border-radius:2px;background:#2a2a3a;overflow:hidden}
+.seat .bar i{display:block;height:100%;background:var(--ok)}
+.seat.full .bar i{background:var(--gold2)}
+.state{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+.state::before{content:'';width:6px;height:6px;border-radius:1px;background:currentColor}
+.state.wait{color:var(--ok)}
+.state.playing{color:var(--gold)}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:11px;
+  background:#698cd425;color:#9bb0e8;margin-left:6px}
+.empty{text-align:center;padding:48px 0;color:var(--dim)}
+.empty .ico{font-size:30px;opacity:.4;display:block;margin-bottom:10px}
+
+/* ---------- chat ---------- */
+.chat .log{height:300px;overflow-y:auto;font-size:12.5px;line-height:1.75}
+.chat .log p{margin:0 0 4px}
+.chat .log .who{color:var(--gold);margin-right:6px}
+.chat .log .sys{color:var(--dim);font-style:italic}
+.chat .input{display:flex;gap:8px;margin-top:10px}
+.chat .input input{flex:1;padding:8px 10px;border-radius:6px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--txt);font:inherit}
+
+/* ---------- single ---------- */
+.campaign{border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px;background:var(--panel2)}
+.campaign h3{color:var(--gold);font-size:14px;margin:0 0 2px}
+.campaign .prog{color:var(--dim);font-size:12px;margin-bottom:12px}
+.camp-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.camp-head h3{margin:0}
+.camp-head .prog{margin:4px 0 0}
+.camp-head .btn{flex-shrink:0;white-space:nowrap}
+
+/* Mission numbers: one small square each, a tick once won. */
+.levels{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.lvl{width:38px;height:34px;border-radius:5px;border:1px solid #3d3d52;
+  background:#232330;color:var(--txt);font-size:13px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;padding:0}
+.lvl:hover:not([disabled]){border-color:var(--gold2);color:var(--gold)}
+.lvl.done{border-color:#3f7a58;background:#1c2a22;color:var(--ok);font-size:15px}
+.lvl.locked{opacity:.4;cursor:not-allowed}
+
+/* The hover card under a mission number. */
+#tip{position:fixed;z-index:60;max-width:340px;padding:10px 14px;border-radius:8px;
+  background:#1e1e2b;border:1px solid #3d3d52;box-shadow:0 8px 24px #0008;pointer-events:none}
+#tip[hidden]{display:none}
+#tip-name{color:var(--gold);font-size:13px;font-weight:600;margin-bottom:4px}
+#tip-desc{color:var(--dim);font-size:12px;line-height:1.7}
+
+/* ---------- coming soon ---------- */
+.soon{text-align:center;padding:70px 20px;color:var(--dim)}
+.soon .ico{font-size:38px;opacity:.35;display:block;margin-bottom:14px}
+.soon h2{color:#fff;font-size:16px;margin:0 0 8px}
+.soon p{margin:0 auto;max-width:440px;font-size:13px;line-height:1.9}
+
+.hidden{display:none !important}
+footer.foot{text-align:center;color:#4a4a5e;font-size:11px;padding:20px}
+@media(max-width:900px){aside{display:none}main{padding:12px}}
+
+  /* full-screen game */
+  #game{position:fixed;inset:0;width:100vw;height:100vh;background:#000;z-index:90;outline:none}
+  #game[hidden]{display:none}
+  #boot{position:fixed;inset:0;background:#0b0b12ee;z-index:95;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--txt)}
+  #boot[hidden]{display:none}
+  #boot .bar{width:280px;height:6px;background:#22222e;border-radius:3px;overflow:hidden}
+  #boot .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+  #boot-msg{font-size:12px;color:var(--dim)}
+
+  /* Account dialog */
+  #account-dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);
+    color:var(--txt);padding:22px;width:340px;box-shadow:0 20px 60px #000a}
+  #account-dialog::backdrop{background:#0009}
+  #account-dialog h2{margin:0 0 14px;font-size:16px;color:#fff}
+  #account-dialog label{display:block;margin-bottom:12px;font-size:12px;color:var(--dim)}
+  #account-dialog input{display:block;width:100%;margin-top:5px;padding:9px 11px;border-radius:6px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit}
+  .acct-tabs{display:flex;gap:6px;margin-bottom:16px}
+  .acct-tabs button{flex:1;padding:7px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--dim);font-size:13px}
+  .acct-tabs button[aria-pressed=true]{background:var(--gold2);color:#fff;font-weight:600;border-color:var(--gold2)}
+  .acct-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+  #acct-msg{min-height:18px;margin:0;font-size:12px;color:var(--err)}
+  #acct-msg.ok{color:var(--ok)}
+  /* Stats table */
+  #stats-member{display:none}
+
+  /* Skirmish setup */
+  .sk-title{margin:20px 0 10px;color:var(--gold);font-size:13px;font-weight:600}
+  .sk-map{display:flex;gap:14px;align-items:flex-start}
+  .sk-map-name{padding:9px 11px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel2);font-size:13px;color:#fff}
+  .sk-map-actions{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+  .sk-map-info{margin-top:10px;font-size:12px;color:var(--dim);line-height:1.9;min-height:20px}
+  .sk-head{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1.2fr;gap:10px;
+    padding-bottom:8px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+  #sk-rows .row{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 1.2fr;gap:10px;
+    align-items:center;padding:9px 0;border-bottom:1px solid #22222e}
+  #sk-rows .row.me{background:#f0c67410;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:5px}
+  #sk-rows .who{display:flex;align-items:center;gap:7px;color:#fff;font-size:13px}
+  #sk-rows .swatch{width:22px;height:22px;border-radius:3px;flex-shrink:0}
+  #sk-rows select{padding:6px 8px;border-radius:5px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--txt);font-size:12.5px;width:100%}
+  #sk-rows .drop{background:none;border:0;color:var(--err);font-size:16px;padding:0;width:24px}
+  .sk-options{display:flex;gap:14px;flex-wrap:wrap}
+  .sk-options label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:5px}
+  .sk-options select{padding:7px 10px;border-radius:5px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--txt);font:inherit;font-size:12.5px}
+  .sk-flags{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px}
+  .sk-flags label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);cursor:pointer}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="1024" height="768" tabindex="0" aria-label="Game" hidden></canvas>
+<div id="boot" hidden><p>正在载入引擎…</p><div class="bar"><i></i></div><p id="boot-msg"></p></div>
+<header class="top">
+  <div class="brand">VERA20K<small>RA2:YR 联机平台</small></div>
+  <nav class="tabs" id="tabs">
+    <button data-view="lobby" aria-selected="true">大厅</button>
+    <button data-view="single">单人</button>
+    <button data-view="maps">地图</button>
+    <button data-view="mods">Mod</button>
+    <button data-view="stats">战绩</button>
+  </nav>
+  <div class="right">
+    <span id="net-status">连接中…</span>
+    <span id="who">访客</span>
+    <button class="btn sm" id="account-open">登录</button>
+  </div>
+</header>
+
+<main>
+  <div class="content">
+
+    <!-- ============ LOBBY ============ -->
+    <section id="view-lobby">
+      <div class="card" style="margin-bottom:16px">
+        <div class="quick">
+          <div class="modes">
+            <button data-mode="normal" aria-pressed="true">普通模式</button>
+            <button data-mode="match" aria-pressed="false">匹配模式</button>
+          </div>
+          <div class="grow"></div>
+          <button class="btn" id="quick-join">▸ 一键加入</button>
+          <button class="btn primary" id="create-room">+ 创建房间</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="seg">
+          <button data-filter="all" aria-pressed="true">全部房间</button>
+          <button data-filter="waiting" aria-pressed="false">等待中</button>
+          <button data-filter="playing" aria-pressed="false">游戏中</button>
+        </div>
+        <input type="search" id="room-search" placeholder="搜索房间名称或地图…">
+        <label><input type="checkbox" id="hide-full"> 隐藏已满</label>
+        <label><input type="checkbox" id="hide-locked"> 隐藏带密码</label>
+      </div>
+
+      <div class="card">
+        <table id="rooms">
+          <thead>
+            <tr><th style="width:34%">房间名称</th><th style="width:26%">地图</th>
+                <th style="width:10%">模式</th><th style="width:14%">人数</th>
+                <th style="width:10%">状态</th><th style="width:6%"></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="rooms-empty">
+          <span class="ico">🏕</span>
+          还没有房间<br><span style="font-size:12px">点「创建房间」开一局</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SINGLE ============ -->
+    <section id="view-single" class="hidden">
+      <div class="card">
+        <h2>单人 · 在本机玩</h2>
+        <div class="filters" style="margin-bottom:16px">
+          <div class="seg">
+            <button data-stab="campaign" aria-pressed="true">战役</button>
+            <button data-stab="skirmish" aria-pressed="false">遭遇战</button>
+          </div>
+          <label style="margin-left:auto">难度
+            <select id="difficulty" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:5px;padding:5px 8px">
+              <option value="0">简单</option><option value="1" selected>中等</option><option value="2">困难</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="res-status" style="font-size:12.5px;color:var(--dim);margin-bottom:14px">
+          游戏资源：未准备
+        </div>
+
+        <div id="campaigns"></div>
+
+        <div id="skirmish-panel" class="hidden">
+          <div class="sk-head">
+            <span>玩家</span><span>阵营</span><span>颜色</span>
+            <span>位置</span><span>难度 / 操作</span>
+          </div>
+          <div id="sk-rows"></div>
+          <button class="btn sm" id="sk-add" style="margin-top:8px">+ 加一个电脑</button>
+
+          <h3 class="sk-title">游戏选项</h3>
+          <div class="sk-options">
+            <label>游戏速度
+              <select id="sk-speed">
+                <option value="0">很慢</option><option value="1">慢</option>
+                <option value="2" selected>标准</option><option value="3">快</option>
+                <option value="4">很快</option>
+              </select>
+            </label>
+            <label>初始资金
+              <select id="sk-money">
+                <option value="5000">$5,000</option><option value="10000" selected>$10,000</option>
+                <option value="20000">$20,000</option>
+              </select>
+            </label>
+            <label>初始单位
+              <select id="sk-units"><option value="0" selected>0</option><option value="1">1</option></select>
+            </label>
+            <label>科技等级
+              <select id="sk-tech">
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                <option value="10" selected>10</option>
+              </select>
+            </label>
+          </div>
+          <div class="sk-flags">
+            <label><input type="checkbox" id="sk-short"> 快速游戏</label>
+            <label><input type="checkbox" id="sk-bases" checked> 基地</label>
+            <label><input type="checkbox" id="sk-bridges" checked> 桥梁可摧毁</label>
+            <label><input type="checkbox" id="sk-super" checked> 超级武器</label>
+            <label><input type="checkbox" id="sk-ally"> 盟友旁建造</label>
+            <label><input type="checkbox" id="sk-crates"> 箱子</label>
+            <label><input type="checkbox" id="sk-mcv" checked> MCV 重新部署</label>
+            <label><input type="checkbox" id="sk-fog"> 战争迷雾</label>
+            <label><input type="checkbox" id="sk-engineer"> 多工程师</label>
+            <label><input type="checkbox" id="sk-truce"> 矿车停战</label>
+            <label><input type="checkbox" id="sk-allies"> 允许结盟</label>
+          </div>
+
+          <h3 class="sk-title">地图</h3>
+          <div class="sk-map">
+            <div style="flex:1;min-width:0">
+              <div id="sk-map-name" class="sk-map-name">随机地图（开局时生成）</div>
+              <div class="sk-options" style="margin-top:10px">
+                <label>大小
+                  <select id="sk-size">
+                    <option value="0">小</option><option value="1">中</option>
+                    <option value="2" selected>大</option><option value="3">特大</option>
+                    <option value="4">160</option><option value="5">250</option>
+                    <option value="6">350</option><option value="7">500</option>
+                  </select>
+                </label>
+                <label>地形
+                  <select id="sk-type">
+                    <option value="0">群岛</option><option value="1" selected>大陆</option>
+                    <option value="2">团队大陆</option><option value="3">内陆</option>
+                    <option value="4">山地</option>
+                  </select>
+                </label>
+                <label>地表
+                  <select id="sk-theater">
+                    <option value="0" selected>温带</option><option value="1">雪地</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="sk-map-actions">
+              <button class="btn sm" id="sk-random">随机地图</button>
+              <label class="btn sm" style="cursor:pointer">
+                打开地图文件
+                <input type="file" id="sk-map-file" accept=".map,.MAP,.mpr,.MPR" hidden>
+              </label>
+            </div>
+          </div>
+          <div id="sk-map-info" class="sk-map-info"></div>
+
+          <div style="display:flex;justify-content:flex-end;margin-top:20px">
+            <button class="btn primary" id="sk-start">▶ 开始遭遇战</button>
+          </div>
+        </div>
+      </section>
+
+    <!-- ============ MAPS ============ -->
+    <section id="view-maps" class="hidden">
+      <div class="card">
+        <h2>地图库</h2>
+        <div class="soon">
+          <span class="ico">🗺</span>
+          <h2>地图库还在建设中</h2>
+          <p>地图的发布、审核、点赞和下载需要一整套后端存储。当前服务器只有对战大厅，
+             没有地图库服务。<br><br>
+             现在可以用引擎自带的地图和随机地图开局。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODS ============ -->
+    <section id="view-mods" class="hidden">
+      <div class="card">
+        <h2>Mod</h2>
+        <div class="soon">
+          <span class="ico">🧩</span>
+          <h2>Mod 库还在建设中</h2>
+          <p>Mod 的发布与自动下载同样需要独立的后端。<br><br>
+             本地 Mod 可以放进游戏目录的 Mods 文件夹，由启动器的 Mod 菜单加载。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STATS ============ -->
+    <section id="view-stats" class="hidden">
+      <div class="card" id="stats-member" style="margin-bottom:16px">
+        <h2>我的账号</h2>
+        <div id="member-head" style="color:var(--dim);font-size:13px;margin-bottom:14px"></div>
+        <table id="member-matches">
+          <thead><tr><th>时间</th><th>结果</th><th>地图</th><th>模式</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="member-empty" style="color:var(--dim);font-size:12.5px">还没有对局记录。</p>
+      </div>
+
+      <div class="card">
+        <h2>我的战绩</h2>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+          <div class="card" style="flex:1;min-width:130px;background:var(--panel2)">
+            <div style="color:var(--dim);font-size:12px">场次</div>
+            <div style="font-size:22px;color:var(--gold)" id="st-games">0</div>
+          </div>
+          <div class="card" style="flex:1;min-width:130px;background:var(--panel2)">
+            <div style="color:var(--dim);font-size:12px">胜/负/平</div>
+            <div style="font-size:22px;color:var(--gold)">0/0/0</div>
+          </div>
+          <div class="card" style="flex:1;min-width:130px;background:var(--panel2)">
+            <div style="color:var(--dim);font-size:12px">服务器总对局</div>
+            <div style="font-size:22px;color:var(--gold)" id="st-total">0</div>
+          </div>
+        </div>
+        <div class="soon" style="padding:40px 20px">
+          <span class="ico">📊</span>
+          <p>个人战绩、排行榜和段位需要账号体系与结果存储。<br>
+             服务器目前记录的是总对局数，见左侧统计。</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside>
+    <div class="card chat">
+      <h2>大厅聊天</h2>
+      <div class="log" id="chat-log">
+        <p class="sys">还没有消息。</p>
+      </div>
+      <div class="input">
+        <input id="chat-text" placeholder="和大家打个招呼…" maxlength="200">
+        <button class="btn sm primary" id="chat-send">发送</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>服务器</h2>
+      <div style="font-size:12.5px;line-height:2">
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--dim)">在线</span><b id="sd-online">0</b></div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--dim)">对局中</span><b id="sd-playing">0</b></div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--dim)">等待房间</span><b id="sd-open">0</b></div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--dim)">累计对局</span><b id="sd-total">0</b></div>
+      </div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line);
+                  font-size:11.5px;color:var(--dim);line-height:1.9">
+        中继 <code style="color:#9bb0e8" id="server-relay">—</code><br>
+        大厅 <code style="color:#9bb0e8" id="server-lobby">—</code>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="account-dialog">
+  <h2 id="acct-title">登录</h2>
+  <div class="acct-tabs">
+    <button data-acct="signin" aria-pressed="true">登录</button>
+    <button data-acct="register" aria-pressed="false">注册</button>
+  </div>
+  <label>名字<input id="acct-name" maxlength="24" autocomplete="username"></label>
+  <label>密码<input id="acct-pass" type="password" autocomplete="current-password" placeholder="至少 8 位"></label>
+  <p id="acct-msg" role="status"></p>
+  <div class="acct-actions">
+    <button class="btn" id="acct-close">关闭</button>
+    <button class="btn primary" id="acct-submit">登录</button>
+  </div>
+</dialog>
+
+<div id="tip" hidden><div id="tip-name"></div><div id="tip-desc"></div></div>
+
+<footer class="foot">
+  VERA20K 是开源项目 · 本站为自建联机服务 · 游戏资源请自备正版
+</footer>
+
+<script type="module" src="./platform-v2.js"></script>
+</body>
+</html>
